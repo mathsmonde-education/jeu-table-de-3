@@ -1,1 +1,951 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Table de 3 — Maths Monde</title>
+<style>
+  :root { --pink:#F72585; --purple:#7209B7; --dblue:#3A0CA3; --lblue:#4361EE; --turq:#4CC9F0; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    background:#060514; color:#fff;
+    font-family:"Courier New", monospace;
+    display:flex; flex-direction:column; align-items:center;
+    overflow:hidden; touch-action:none; user-select:none;
+  }
+  #wrap { position:relative; height:100%; display:flex; flex-direction:column; align-items:center; }
+  canvas {
+    background:#060514; image-rendering:pixelated; image-rendering:crisp-edges;
+    display:block; margin:0 auto;
+  }
+  #controls {
+    width:100%; max-width:540px; display:flex; flex-direction:column;
+    gap:8px; padding:8px 12px 12px;
+  }
+  #btnrow { display:flex; gap:8px; justify-content:center; }
+  .mini-btn {
+    background:var(--dblue); color:#fff; border:2px solid var(--lblue);
+    border-radius:8px; padding:6px 14px; font-family:inherit; font-weight:bold;
+    font-size:14px; cursor:pointer;
+  }
+  .mini-btn.off { background:#551; border-color:#a86; color:#fca; }
+  #pads { display:flex; gap:10px; }
+  .pad {
+    flex:1; border:none; border-radius:14px;
+    font-family:inherit; font-size:26px; font-weight:bold; color:#fff;
+    padding:16px 0; cursor:pointer;
+    box-shadow:0 4px 0 rgba(0,0,0,.45);
+    touch-action:none;
+  }
+  .pad:active, .pad.on { transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.45); filter:brightness(1.25); }
+  #btnL  { background:var(--lblue); }
+  #btnR  { background:var(--lblue); }
+  #btnFire { flex:1.6; background:var(--pink); font-size:22px; letter-spacing:2px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="540" height="960"></canvas>
+  <div id="controls">
+    <div id="btnrow">
+      <button class="mini-btn" id="btnMusic">🔊 SON</button>
+      <button class="mini-btn" id="btnRestart">↻ REJOUER</button>
+    </div>
+    <div id="pads">
+      <button class="pad" id="btnL">◀</button>
+      <button class="pad" id="btnR">▶</button>
+      <button class="pad" id="btnFire">TIR</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* =========================================================================
+   JEU TABLE DE 3 — style et musique identiques a l'animation de foot
+   (270x480 logiques, x2 a l'ecran)
+   ========================================================================= */
 
+/* ============================== POLICE PIXEL 5x7 ======================== */
+const FONT = {
+  ' ':".....|.....|.....|.....|.....|.....|.....",
+  'A':".###.|#...#|#...#|#####|#...#|#...#|#...#",
+  'B':"####.|#...#|#...#|####.|#...#|#...#|####.",
+  'C':".###.|#...#|#....|#....|#....|#...#|.###.",
+  'D':"####.|#...#|#...#|#...#|#...#|#...#|####.",
+  'E':"#####|#....|#....|####.|#....|#....|#####",
+  'F':"#####|#....|#....|####.|#....|#....|#....",
+  'G':".###.|#...#|#....|#..##|#...#|#...#|.###.",
+  'H':"#...#|#...#|#...#|#####|#...#|#...#|#...#",
+  'I':"#####|..#..|..#..|..#..|..#..|..#..|#####",
+  'J':"..###|...#.|...#.|...#.|...#.|#..#.|.##..",
+  'K':"#...#|#..#.|#.#..|##...|#.#..|#..#.|#...#",
+  'L':"#....|#....|#....|#....|#....|#....|#####",
+  'M':"#...#|##.##|#.#.#|#.#.#|#...#|#...#|#...#",
+  'N':"#...#|##..#|#.#.#|#..##|#...#|#...#|#...#",
+  'O':".###.|#...#|#...#|#...#|#...#|#...#|.###.",
+  'P':"####.|#...#|#...#|####.|#....|#....|#....",
+  'Q':".###.|#...#|#...#|#...#|#.#.#|#..#.|.##.#",
+  'R':"####.|#...#|#...#|####.|#.#..|#..#.|#...#",
+  'S':".####|#....|#....|.###.|....#|....#|####.",
+  'T':"#####|..#..|..#..|..#..|..#..|..#..|..#..",
+  'U':"#...#|#...#|#...#|#...#|#...#|#...#|.###.",
+  'V':"#...#|#...#|#...#|.#.#.|..#..|..#..|..#..",
+  'W':"#...#|#...#|#.#.#|#.#.#|##.##|#...#|#...#",
+  'X':"#...#|#...#|.#.#.|..#..|.#.#.|#...#|#...#",
+  'Y':"#...#|#...#|.#.#.|..#..|..#..|..#..|..#..",
+  'Z':"#####|....#|...#.|..#..|.#...|#....|#####",
+  '0':".###.|#...#|#..##|#.#.#|##..#|#...#|.###.",
+  '1':"..#..|.##..|..#..|..#..|..#..|..#..|.###.",
+  '2':".###.|#...#|....#|...#.|..#..|.#...|#####",
+  '3':"####.|....#|....#|.###.|....#|....#|####.",
+  '4':"...#.|..##.|.#.#.|#..#.|#####|...#.|...#.",
+  '5':"#####|#....|####.|....#|....#|#...#|.###.",
+  '6':"..##.|.#...|#....|####.|#...#|#...#|.###.",
+  '7':"#####|....#|...#.|..#..|.#...|.#...|.#...",
+  '8':".###.|#...#|#...#|.###.|#...#|#...#|.###.",
+  '9':".###.|#...#|#...#|.####|....#|...#.|.##..",
+  '*':".....|.#.#.|..#..|#####|..#..|.#.#.|.....",
+  '=':".....|.....|#####|.....|#####|.....|.....",
+  '?':".###.|#...#|....#|...#.|..#..|.....|..#..",
+  '!':"..#..|..#..|..#..|..#..|..#..|.....|..#..",
+  '+':".....|..#..|..#..|#####|..#..|..#..|.....",
+  '-':".....|.....|.....|#####|.....|.....|.....",
+  '.':".....|.....|.....|.....|.....|.....|..#..",
+  ':':".....|..#..|.....|.....|.....|..#..|.....",
+};
+for (const k in FONT) FONT[k] = FONT[k].split("|");
+function text_w(s, sc){ return s ? s.length*6*sc - sc : 0; }
+
+/* ============================== CANVAS ================================== */
+const W = 270, H = 480;                 /* resolution logique = video */
+const CVW = 540, CVH = 960;             /* x2 a l'ecran */
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+function fit() {
+  const availH = window.innerHeight - 150;
+  const availW = Math.min(window.innerWidth, 560);
+  const s = Math.min(availW / CVW, availH / CVH);
+  cv.style.width  = Math.floor(CVW * s) + "px";
+  cv.style.height = Math.floor(CVH * s) + "px";
+}
+window.addEventListener("resize", fit); fit();
+
+/* palette de la chaine + stade (identiques a l'animation) */
+const PINK = "rgb(247,37,133)", PURPLE = "rgb(114,9,183)", DBLUE = "rgb(58,12,163)",
+      LBLUE = "rgb(67,97,238)", TURQ = "rgb(76,201,240)", WHITE = "rgb(255,255,255)",
+      GOLD = "rgb(255,208,40)", ORN = "rgb(205,130,0)", DARKBOX = "rgb(12,10,46)",
+      YELLOW = "rgb(255,208,40)";
+const GREEN1 = "rgb(20,120,66)", GREEN2 = "rgb(26,136,76)";
+const DARKBG = "rgb(6,5,20)", GOALBG = "rgb(10,8,40)", NET_DIM = "rgb(170,190,255)";
+const HAIR_P = "rgb(90,50,25)", HAIR_K = "rgb(60,40,15)", SKIN = "rgb(255,220,180)";
+const EXPL_COLORS = [PINK, TURQ, LBLUE, PURPLE, WHITE, "rgb(255,220,70)"];
+
+function blend(c, f){
+  const m = c.match(/\d+/g);
+  return `rgb(${Math.round(m[0]*f)},${Math.round(m[1]*f)},${Math.round(m[2]*f)})`;
+}
+function px(x, y, w, h, c){ ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+
+function draw_text(x, y, s, color, sc, shadow){
+  if (shadow !== undefined) draw_text(x + sc, y + sc, s, shadow, sc);
+  let cx = Math.round(x);
+  for (const ch of s.toUpperCase()){
+    const g = FONT[ch] || FONT[' '];
+    for (let ry = 0; ry < 7; ry++){
+      const row = g[ry];
+      for (let rx = 0; rx < 5; rx++)
+        if (row[rx] === '#') px(cx + rx*sc, Math.round(y) + ry*sc, sc, sc, color);
+    }
+    cx += 6*sc;
+  }
+}
+
+/* aleatoire deterministe (comme l'animation) */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rngChoice = (r, arr) => arr[Math.floor(r()*arr.length)];
+
+/* onde carree a rapport cyclique reglable (basse en duty 0.25 comme la video) */
+const dutyWaves = {};
+function dutyWave(duty){
+  if (dutyWaves[duty]) return dutyWaves[duty];
+  const n = 32, real = new Float32Array(n), imag = new Float32Array(n);
+  for (let k=1;k<n;k++) imag[k] = (2/(k*Math.PI))*Math.sin(Math.PI*k*duty);
+  dutyWaves[duty] = AC.createPeriodicWave(real, imag, {disableNormalization:false});
+  return dutyWaves[duty];
+}
+
+/* ============================== MUSIQUE ================================= */
+/* Exactement la partition de l'animation Table de 3 :
+   Majuscule = noire, Minuscule = croche, boucle de 32 temps, 136 BPM */
+const NOTE_OFF = {C:0,"C#":1,D:2,"D#":3,E:4,F:5,"F#":6,G:7,"G#":8,A:9,"A#":10,B:11};
+function fq(n){ return 440*Math.pow(2,(NOTE_OFF[n.slice(0,-1)]+12*(+n.slice(-1)-4)-9)/12); }
+const BPM = 136, BEAT = 60/BPM, E8 = BEAT/2, E16 = E8/2;
+const LOOP_16 = 128;                    /* 32 temps = 128 doubles-croches */
+
+/* partition : (temps, note, duree en temps) */
+const MELODY_BEATS = [
+  [0.0,'D#6',1],[1.0,'B5',1],[2.0,'G#5',1],
+  [3.0,'D#6',.5],[3.5,'B6',.5],[4.0,'D#6',.5],[4.5,'B6',.5],
+  [5.0,'D#6',.5],[5.5,'B6',.5],
+  [8.0,'D#6',1],[9.0,'B5',1],[10.0,'G#5',1],
+  [11.0,'D#6',.5],[11.5,'B6',.5],[12.0,'D#6',.5],[12.5,'B6',.5],
+  [13.0,'E6',.5],[13.5,'D#6',.5],
+  [16.0,'D#6',1],[17.0,'B5',1],[18.0,'G#5',1],
+  [20.0,'B5',1],[22.0,'D#6',1],
+  [24.5,'C#5',.5],[25.0,'B5',.5],[25.5,'C#5',.5],
+  [27.0,'D#6',.5],[27.5,'B6',.5],[28.0,'D#6',.5],[28.5,'B6',.5],
+  [29.0,'E6',.5],[29.5,'D#6',.5],
+];
+const MEL8 = new Array(64).fill(null);   /* index = temps * 2 (croches) */
+for (const [b, n, d] of MELODY_BEATS) MEL8[Math.round(b*2)] = [n, d];
+const BASS_BARS = ['G#2','G#2','G#2','G#2','G#2','G#2','C#3','D#3'];
+const SNARE_SLOTS = [2,5,6,7,10,13,14,15];   /* en 16emes de mesure */
+
+let AC = null, musicOn = true, musicGain = null, sfxGain = null;
+let loopStart = 0, schedPos = 0, noiseBuf = null;
+
+function initAudio(){
+  if (AC){ if (AC.state === "suspended") AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  musicGain = AC.createGain(); musicGain.gain.value = musicOn ? 0.9 : 0.0;
+  musicGain.connect(AC.destination);
+  sfxGain = AC.createGain(); sfxGain.gain.value = 0.9;
+  sfxGain.connect(AC.destination);
+  /* echo sur la melodie (0.19 s, feedback 0.22 comme l'animation) */
+  const echo = AC.createDelay(0.5); echo.delayTime.value = 0.19;
+  const fb = AC.createGain(); fb.gain.value = 0.22;
+  echo.connect(fb); fb.connect(echo); echo.connect(musicGain);
+  AC._echo = echo;
+  const n = AC.sampleRate;
+  noiseBuf = AC.createBuffer(1, n, AC.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i=0;i<n;i++) d[i] = Math.random()*2-1;
+  loopStart = AC.currentTime + 0.1;
+  schedPos = 0;
+  setInterval(schedule, 60);
+}
+
+function tone(t, dur, freq, vol, duty, dest, echo){
+  const o = AC.createOscillator();
+  o.setPeriodicWave(dutyWave(duty));
+  o.frequency.value = freq;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t+0.006);
+  g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  o.connect(g); g.connect(dest);
+  if (echo && AC._echo){ g.connect(AC._echo); }
+  o.start(t); o.stop(t+dur+0.02);
+}
+function noiseHit(t, dur, vol, decay, hp, lp){
+  const src = AC.createBufferSource(); src.buffer = noiseBuf;
+  src.loopStart = Math.random()*0.5;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0, t);
+  if (dur > 0.3) g.gain.linearRampToValueAtTime(vol, t+0.18);  /* attaque foule */
+  else g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+decay);
+  let node = src;
+  if (hp){ const f = AC.createBiquadFilter(); f.type="highpass"; f.frequency.value=hp; src.connect(f); node = f; }
+  if (lp){ const f = AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=lp; node.connect(f); node = f; }
+  node.connect(g); g.connect(sfxGain);
+  src.start(t, Math.random()*0.4); src.stop(t+dur+0.05);
+}
+function noiseMus(t, dur, vol, decay, hp){
+  const src = AC.createBufferSource(); src.buffer = noiseBuf;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+decay);
+  let node = src;
+  if (hp){ const f = AC.createBiquadFilter(); f.type="highpass"; f.frequency.value=hp; src.connect(f); node = f; }
+  node.connect(g); g.connect(musicGain);
+  src.start(t, Math.random()*0.4); src.stop(t+dur+0.05);
+}
+function kickDrum(t, vol, dest){
+  const o = AC.createOscillator(); o.type="sine";
+  o.frequency.setValueAtTime(162, t);
+  o.frequency.exponentialRampToValueAtTime(42.5, t+0.1);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+0.16);
+  o.connect(g); g.connect(dest || musicGain);
+  o.start(t); o.stop(t+0.17);
+}
+
+/* programmateur : boucle de 32 temps (zouk comme l'animation) */
+function schedule(){
+  if (!AC) return;
+  const ahead = AC.currentTime + 0.25;
+  while (true){
+    const abs = loopStart + schedPos*E16;
+    if (abs > ahead) break;
+    const bar = Math.floor(schedPos/16);          /* mesure de 4 temps */
+    const bi  = bar % 8;
+    const s16 = schedPos % 16;
+    const root = fq(BASS_BARS[bi]);
+    /* melodie (croches) */
+    if (s16 % 2 === 0){
+      const e8g = Math.floor(schedPos/2);         /* croche dans la boucle */
+      const mel = MEL8[e8g % 64];
+      if (mel){
+        const [note, dbeats] = mel;
+        tone(abs, dbeats*BEAT*0.9, fq(note), 0.16, 0.5, musicGain, dbeats >= 1);
+      }
+      /* basse : croches, octave au-dessus les croches impaires */
+      const k8 = s16/2;
+      tone(abs, E8*0.48, k8 % 2 === 0 ? root : root*2, 0.115, 0.25, musicGain, false);
+      /* zouk : grosse caisse sur TOUS les demi-temps */
+      kickDrum(abs, k8 % 2 === 0 ? 0.62 : 0.36);
+      /* charley leger sur les contretemps */
+      if (k8 % 2 === 1) noiseMus(abs, 0.03, 0.085, 0.018, 6000);
+    }
+    /* caisse claire zouk : frappes 1 et 5 sur les derniers huitiemes
+       des temps 1 et 3 (anticipation), 2,3,4,6,7,8 en double-croches */
+    const si = SNARE_SLOTS.indexOf(s16);
+    if (si >= 0){
+      if (si % 4 === 0) noiseMus(abs, 0.11, 0.26, 0.05, 1200);
+      else              noiseMus(abs, 0.045, 0.14, 0.028, 1200);
+    }
+    schedPos++;
+  }
+}
+
+/* ------------------------- SFX (identiques a l'animation) ---------------- */
+function playKickSfx(){                    /* frappe du ballon */
+  if (!AC) return;
+  kickDrum(AC.currentTime, 0.5, sfxGain);
+  noiseHit(AC.currentTime, 0.08, 0.15, 0.03, 0, 0);
+}
+function playGoal(){                       /* but : arpège + foule */
+  if (!AC) return;
+  const t = AC.currentTime;
+  ["C5","E5","G5","C6"].forEach((n,j)=>
+    tone(t+j*0.07, 0.22, fq(n), 0.26, 0.5, sfxGain, false));
+  noiseHit(t+0.1, 1.1, 0.34, 0.55, 0, 2600);
+}
+function playSave(){                       /* arret du gardien (vie perdue) */
+  if (!AC) return;
+  const t = AC.currentTime;
+  for (const [f0, f1] of [[118,96],[112,92]]){
+    const o = AC.createOscillator(); o.type="sawtooth";
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t+0.5);
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.30, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t+0.5);
+    o.connect(g); g.connect(sfxGain);
+    o.start(t); o.stop(t+0.52);
+  }
+  noiseHit(t, 0.15, 0.2, 0.05, 0, 0);
+}
+function playWhistle(){
+  if (!AC) return;
+  const t = AC.currentTime;
+  const o = AC.createOscillator();
+  o.setPeriodicWave(dutyWave(0.5));
+  o.frequency.value = 2250;
+  const g = AC.createGain();
+  const lfo = AC.createOscillator(); lfo.frequency.value = 46;
+  const lg = AC.createGain(); lg.gain.value = 0.4*0.25;
+  lfo.connect(lg); lg.connect(g.gain);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.25, t+0.01);
+  g.gain.setTargetAtTime(0.1, t+0.01, 0.35);
+  o.connect(g); g.connect(sfxGain);
+  o.start(t); o.stop(t+0.5); lfo.start(t); lfo.stop(t+0.5);
+}
+function playFanfare(){
+  if (!AC) return;
+  const t = AC.currentTime;
+  ["C5","E5","G5","C6","E6","G6","C7"].forEach((n,j)=>
+    tone(t+j*0.09, 0.30, fq(n), 0.24, 0.5, sfxGain, false));
+  const tc = t + 7*0.09 + 0.12;
+  [["C6",0.14],["E6",0.12],["G6",0.12],["C7",0.1]].forEach(([n,v])=>
+    tone(tc, 1.6, fq(n), v, 0.5, sfxGain, true));
+  kickDrum(tc-0.1, 0.6, sfxGain);
+  noiseHit(tc-0.35, 0.4, 0.14, 0.2, 0, 0);
+}
+function playPop(i){
+  if (!AC) return;
+  const t = AC.currentTime;
+  noiseHit(t, 0.14, 0.22, 0.06, 0, 0);
+  const o = AC.createOscillator(); o.type="sine";
+  o.frequency.setValueAtTime(50 + (i*13)%45 + 45, t);
+  o.frequency.exponentialRampToValueAtTime(45, t+0.12);
+  const g = AC.createGain();
+  g.gain.setValueAtTime(0.4, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t+0.18);
+  o.connect(g); g.connect(sfxGain);
+  o.start(t); o.stop(t+0.19);
+}
+function playGameOverSfx(){
+  if (!AC) return;
+  playWhistle(); setTimeout(() => playWhistle(), 550);
+}
+
+/* bouton son (mute) */
+const btnMusic = document.getElementById("btnMusic");
+btnMusic.addEventListener("click", () => {
+  musicOn = !musicOn;
+  btnMusic.textContent = musicOn ? "🔊 SON" : "🔇 SON";
+  btnMusic.classList.toggle("off", !musicOn);
+  if (AC && musicGain)
+    musicGain.gain.setTargetAtTime(musicOn ? 0.9 : 0.0, AC.currentTime, 0.05);
+  if (!AC) initAudio();
+});
+
+/* ============================== JEU ===================================== */
+/* Terrain (identique a l'animation) */
+const GOAL_X1 = 52, GOAL_X2 = 218, GOAL_Y1 = 50, GOAL_Y2 = 140;
+const KEEPER_Y = 143, PLAYER_Y = 408;
+
+/* joueur (bitmap identique a l'animation) */
+const PLAYER_ROWS = [
+  "..HHHHH..",
+  "..HHHHH..",
+  "...HHH...",
+  "PPPPPPPPP",
+  "PPPSSSPPP",
+  "PP.SSS.PP",
+  "K..SSS..K",
+  "...SSS...",
+  "...S.S...",
+  "...K.K...",
+];
+const P_SC = 3, P_W = 9*P_SC, P_H = 10*P_SC;
+/* gardien */
+const KEEPER_ROWS = ["H.....H","YYYYYYY","YHYYYHY","YYYYYYY",".YYYYY.",".W...W."];
+const KEEPER_DIVE = [
+  "WYY......YYW",
+  ".YYYHHHHYYY.",
+  "..YYYYYYYY..",
+  "....YYYY....",
+];
+const K_SC = 3;
+
+const OPS = [];
+for (let i=1;i<=10;i++) OPS.push({b:i, r:3*i});
+
+let state = "intro";   /* intro | play | result | playerhit | gameover | finale */
+let stateT = 0, animF = 0;
+let opIdx = 0, op = null;
+let playerX = 135, playerV = 0, kickT = 1;
+let lives = 3, score = 0, goals = 0;
+let balls = [], parts = [], fworks = [];
+let showResult = null, resT = 0, flashT = 0, nonT = 0;
+let dive = null;                       /* plongeon decoratif du gardien */
+let fwPopped = [];
+
+const stars = [];
+{ for (let k=0;k<70;k++)
+    stars.push({x:(k*37.3) % W, y:(k*53) % 44}); }
+
+const GOAL_PARTS = [];
+for (let i=0;i<10;i++){
+  const r = mulberry32(2000+i), ps = [];
+  for (let j=0;j<30;j++)
+    ps.push({ang:r()*Math.PI*2, sp:0.6+r()*2.3,
+             c:rngChoice(r,EXPL_COLORS), sz:rngChoice(r,[1,1,2])});
+  GOAL_PARTS.push(ps);
+}
+/* feux d'artifice du final (delais et couleurs de l'animation) */
+const FW_DELAYS = [8,30,46,66,88,108,126,148,168,190,212,232,252];
+const FW_COLORS = [PINK, TURQ, LBLUE, PURPLE, "rgb(255,220,70)", WHITE];
+const FIREWORKS = [];
+{ const r = mulberry32(11);
+  for (let k=0;k<FW_DELAYS.length;k++){
+    FIREWORKS.push({f0:FW_DELAYS[k]+Math.floor(r()*6),
+                    x:38+Math.floor(r()*195), y:65+Math.floor(r()*236),
+                    c:FW_COLORS[k%FW_COLORS.length]});
+  }
+}
+const FW_PARTS = FIREWORKS.map((fw,i)=>{
+  const r = mulberry32(500+i);
+  const shades = [fw.c, blendHex(fw.c, 80), WHITE];
+  const ps = [];
+  for (let j=0;j<40;j++)
+    ps.push({ang:r()*Math.PI*2, sp:0.5+r()*2.0,
+             c:rngChoice(r,shades), sz:rngChoice(r,[1,1,1,2])});
+  return ps;
+});
+const CONFETTI = [];
+{ const r = mulberry32(77);
+  for (let k=0;k<50;k++)
+    CONFETTI.push({x:Math.floor(r()*W), y0:Math.floor(r()*300),
+                   sp:0.5+r()*0.9, c:rngChoice(r,EXPL_COLORS),
+                   sz:rngChoice(r,[1,1,2])});
+}
+function blendHex(c, add){
+  const m = c.match(/\d+/g);
+  return `rgb(${Math.min(255,+m[0]+add)},${Math.min(255,+m[1]+add)},${Math.min(255,+m[2]+add)})`;
+}
+let finaleStart = -1;
+function fwStart(idx){ return finaleStart + FIREWORKS[idx].f0; }
+function keeperBase(){ return 120 + 40*Math.sin(animF*0.045); }
+
+function spawnOp(){
+  const o = OPS[opIdx];
+  const s = `3*${o.b}`;               /* pas de "= ?", meme taille de typo */
+  const tw = text_w(s, 2);
+  const x = 60 + Math.floor(Math.random()*(W-120));  /* position aleatoire */
+  op = {b:o.b, r:o.r, x, y:20, vy:68 + opIdx*6,    /* descente rapide */
+        bw:tw+12, bh:22};
+}
+function opX(){ return op.x + 6*Math.sin(animF*0.35 + opIdx*2); }
+
+function shoot(){
+  if (state !== "play") return;
+  if (balls.length < 3){
+    balls.push({x:playerX, y:PLAYER_Y-12, tx:opX()});
+    kickT = 0;
+    /* plongeon decoratif du gardien cote du tir */
+    dive = {amp: (opX() >= keeperBase() ? -54 : 54), t0: animF};
+    playKickSfx();
+  }
+}
+
+function goalScored(i, x, y){
+  for (const p of GOAL_PARTS[i])
+    parts.push({x, y, ang:p.ang, sp:p.sp, c:p.c, sz:p.sz+1, k:0, grav:0.02});
+  flashT = 2/30;
+  goals++; score += 100;
+  showResult = {x, y:Math.max(60, Math.min(400, y)), r:op.r};
+  resT = 0;
+  playGoal();
+}
+
+function playerHit(){
+  for (let j=0;j<34;j++){
+    const a = Math.random()*Math.PI*2, sp = 0.7+Math.random()*2.6;
+    parts.push({x:playerX, y:PLAYER_Y-10, ang:a, sp,
+                c:EXPL_COLORS[j%EXPL_COLORS.length],
+                sz:Math.random()<0.5?2:3, k:0, grav:0.02});
+  }
+  flashT = 2/30;
+  nonT = 0.9;
+  lives--;
+  playSave();
+  op = null;
+  state = "playerhit"; stateT = 0;
+}
+
+function finishGame(){
+  state = "finale"; stateT = 0;
+  finaleStart = animF;
+  fwPopped = [];
+  playFanfare();
+}
+
+function restart(){
+  opIdx = 0; op = null; score = 0; goals = 0; lives = 3;
+  balls = []; parts = []; fworks = [];
+  showResult = null; flashT = 0; fwPopped = []; nonT = 0; dive = null;
+  playerX = 135; playerV = 0;
+  spawnOp();
+  state = "play"; stateT = 0;
+}
+document.getElementById("btnRestart").addEventListener("click", () => {
+  initAudio(); restart();
+});
+
+/* ------------------------- entrees ------------------------- */
+const held = {L:false, R:false};
+function bindPad(id, key){
+  const el = document.getElementById(id);
+  const on  = e => { e.preventDefault(); held[key] = true;  el.classList.add("on");  initAudio(); };
+  const off = e => { e.preventDefault(); held[key] = false; el.classList.remove("on"); };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+}
+bindPad("btnL","L"); bindPad("btnR","R");
+const bf = document.getElementById("btnFire");
+bf.addEventListener("pointerdown", e => {
+  e.preventDefault(); bf.classList.add("on");
+  initAudio(); shoot();
+});
+bf.addEventListener("pointerup",    e => { e.preventDefault(); bf.classList.remove("on"); });
+bf.addEventListener("pointerleave", e => bf.classList.remove("on"));
+window.addEventListener("keydown", e => {
+  if (e.code === "ArrowLeft"  || e.code === "KeyA"){ held.L = true; initAudio(); }
+  if (e.code === "ArrowRight" || e.code === "KeyD"){ held.R = true; initAudio(); }
+  if (e.code === "Space" || e.code === "ArrowUp"){ e.preventDefault(); initAudio(); shoot(); }
+});
+window.addEventListener("keyup", e => {
+  if (e.code === "ArrowLeft"  || e.code === "KeyA") held.L = false;
+  if (e.code === "ArrowRight" || e.code === "KeyD") held.R = false;
+});
+
+/* ------------------------- dessin ------------------------- */
+function draw_pitch(){
+  px(0, 0, W, 355, DARKBG);
+  for (const s of stars)
+    px(s.x, s.y, 1, 1, blend(PURPLE, 0.5 + 0.4*Math.sin(s.x + animF*0.1)));
+  let stripe = 0;
+  for (let yy=44; yy<H; yy+=40){
+    px(0, yy, W, Math.min(40, H-yy), (stripe++ % 2) ? GREEN2 : GREEN1);
+  }
+  px(0, 44, 4, H-44, blend(TURQ, 0.8));
+  px(W-4, 44, 4, H-44, blend(TURQ, 0.8));
+  px(5, 330, W-10, 1, blend(TURQ, 0.8));
+  ctx.strokeStyle = blend(TURQ, 0.8); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(135, 330, 34, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeRect(78.5, 44.5, 114, 146);
+  ctx.strokeRect(78.5, 44.5, 114, 40);
+}
+
+function draw_goal(){
+  px(GOAL_X1, GOAL_Y1, GOAL_X2-GOAL_X1, GOAL_Y2-GOAL_Y1, GOALBG);
+  for (let gx=GOAL_X1+4; gx<GOAL_X2; gx+=9)
+    px(gx, GOAL_Y1+2, 1, GOAL_Y2-GOAL_Y1-4, blend(NET_DIM, 0.30));
+  for (let gy=GOAL_Y1+4; gy<GOAL_Y2; gy+=9)
+    px(GOAL_X1+2, gy, GOAL_X2-GOAL_X1-4, 1, blend(NET_DIM, 0.30));
+  px(GOAL_X1-2, GOAL_Y1, 2, GOAL_Y2-GOAL_Y1+3, WHITE);
+  px(GOAL_X2, GOAL_Y1, 2, GOAL_Y2-GOAL_Y1+3, WHITE);
+  px(GOAL_X1-2, GOAL_Y1-2, GOAL_X2-GOAL_X1+4, 2, WHITE);
+  px(GOAL_X1-4, GOAL_Y2+1, GOAL_X2-GOAL_X1+8, 3, TURQ);
+}
+
+function draw_hud(){
+  px(0, 0, W, 22, DBLUE);
+  draw_text((W - text_w("MATHS MONDE",2))/2, 4, "MATHS MONDE", WHITE, 2, "rgb(30,8,80)");
+  const slick = Math.floor((animF*2.2) % (W+8)) - 4;
+  if (slick >= 0 && slick < W) px(slick, 21, 2, 1, PINK);
+  px(0, 22, W, 3, PINK);
+  px(0, 25, W, 2, TURQ);
+  const sc = "SCORE " + String(score).padStart(5,"0");
+  draw_text(W-5-text_w(sc,1), 30, sc, WHITE, 1, "rgb(30,30,70)");
+  draw_text(5, 30, "TABLE DE 3", TURQ, 1, "rgb(10,60,60)");
+  /* vies : 3 mini ballons */
+  for (let j=0;j<3;j++){
+    const bx = Math.round(W/2 - 21 + j*15);
+    if (j < lives) drawMiniBall(bx, 30);
+    else { ctx.globalAlpha = 0.25; drawMiniBall(bx, 30); ctx.globalAlpha = 1; }
+  }
+}
+function drawMiniBall(x0, y0){
+  px(x0, y0, 5, 5, WHITE);
+  px(x0+2, y0+2, 1, 1, "rgb(20,20,40)");
+}
+
+function draw_player(pxx, py, kicking){
+  const s = P_SC, ox = Math.round(pxx) - 4*s, oy = Math.round(py) - 5*s;
+  const kick_ph = kicking ? Math.floor(animF/3)%2 : -1;
+  for (let ry=0; ry<PLAYER_ROWS.length; ry++){
+    const row = PLAYER_ROWS[ry];
+    for (let rx=0; rx<9; rx++){
+      const ch = row[rx];
+      if (ch === '.') continue;
+      let color = PINK;
+      if (ch === 'H') color = HAIR_P;
+      else if (ch === 'S') color = LBLUE;
+      else if (ch === 'K') color = SKIN;
+      px(ox+rx*s, oy+ry*s, s, s, color);
+    }
+  }
+  if (kicking){
+    const lx = ox + (kick_ph === 0 ? s : 6*s);
+    px(lx, oy+8*s, s+1, 4*s, SKIN);
+  }
+}
+
+function draw_keeper(){
+  let dx = 0, diving = false;
+  if (dive){
+    const k = animF - dive.t0;
+    if (k < 12) dx = dive.amp * Math.sin((k/12)*(Math.PI/2));
+    else if (k < 21) dx = dive.amp * (1 - Math.min(1, (k-12)/9));
+    else dive = null;
+    diving = Math.abs(dx) > 6;
+  }
+  const kx = Math.round(keeperBase() + dx);
+  const rows = diving ? KEEPER_DIVE : KEEPER_ROWS;
+  const ox = diving ? kx - 6*K_SC : kx - 3*K_SC;
+  const oy = diving ? KEEPER_Y - 2*K_SC : KEEPER_Y - 3*K_SC;
+  for (let ry=0; ry<rows.length; ry++){
+    const row = rows[ry];
+    for (let rx=0; rx<row.length; rx++){
+      const ch = row[rx];
+      if (ch === '.') continue;
+      let color = YELLOW;
+      if (ch === 'H') color = HAIR_K;
+      else if (ch === 'W') color = WHITE;
+      px(ox+rx*K_SC, oy+ry*K_SC, K_SC, K_SC, color);
+    }
+  }
+}
+
+function draw_ball(bx, by){
+  const s = 2, x0 = Math.round(bx)-2*s, y0 = Math.round(by)-2*s;
+  px(x0, y0, 5*s, 5*s, WHITE);
+  if (Math.floor(animF/3)%2)
+    px(x0+s, y0+s, s+1, s+1, "rgb(20,20,40)");
+  else {
+    px(x0+2*s, y0+2*s, s, s, "rgb(20,20,40)");
+    px(x0, y0, 1, 1, blend(WHITE, 0.7));
+  }
+}
+
+function draw_op(){
+  const cx = opX();
+  const bw = op.bw, bh = op.bh;
+  const x0 = Math.round(cx - bw/2), y0 = Math.round(op.y - bh/2);
+  px(x0, y0, bw+1, bh+1, DARKBOX);
+  ctx.strokeStyle = PINK; ctx.lineWidth = 1;
+  ctx.strokeRect(x0+0.5, y0+0.5, bw, bh);
+  const s = `3*${op.b}`;              /* pas de "= ?", meme taille de typo */
+  const col = (Math.floor(animF/6)%2 === 0) ? TURQ : WHITE;
+  draw_text(Math.round(cx - text_w(s,2)/2), y0+4, s, col, 2, "rgb(0,0,0)");
+}
+
+function draw_result(r, k){
+  const s = String(r.r), sc = 3;
+  const tw = text_w(s, sc);
+  const bw = tw+12, bh = 31;
+  const x0 = Math.round(r.x - bw/2), y0 = Math.round(r.y - bh/2);
+  px(x0, y0, bw+1, bh+1, DARKBOX);
+  ctx.strokeStyle = TURQ; ctx.lineWidth = 1;
+  ctx.strokeRect(x0+0.5, y0+0.5, bw, bh);
+  const col = Math.floor(k/4)%2 === 0 ? WHITE : TURQ;
+  draw_text(Math.round(r.x - tw/2), y0+5, s, col, sc, "rgb(0,40,40)");
+  /* GOAL ! */
+  if (resT < 1.35){
+    const sc2 = resT > 2/30 ? 4 : 3;
+    const tw2 = text_w("GOAL!", sc2);
+    const col2 = Math.floor(resT*10)%2 === 0 ? PINK : WHITE;
+    draw_text((W - tw2)/2, 205, "GOAL!", col2, sc2, "rgb(120,0,60)");
+  }
+  draw_text(Math.round(r.x - text_w("+100",1)/2), Math.round(r.y - 58), "+100", WHITE, 1, "rgb(0,0,0)");
+}
+
+function draw_explosion(){
+  for (const p of parts){
+    const x = p.x + Math.cos(p.ang)*p.sp*p.k;
+    const y = p.y + Math.sin(p.ang)*p.sp*p.k + p.k*p.k*p.grav;
+    if (x < -4 || x > W+4 || y < -4 || y > H+4) continue;
+    px(x, y, p.sz, p.sz, blend(p.c, Math.max(0.15, 1 - p.k/18)));
+  }
+}
+
+function draw_fireworks(){
+  for (let idx=0; idx<FIREWORKS.length; idx++){
+    const fw = FIREWORKS[idx];
+    const f = animF - fwStart(idx);
+    if (f < 0) continue;
+    if (f < 10){
+      const ry = fw.y + (10-f)*7;
+      px(fw.x, ry, 2, 3, blend(WHITE, 0.3+0.07*f));
+    } else if (f < 62){
+      const k = f - 10;
+      for (const p of FW_PARTS[idx]){
+        const x = fw.x + Math.cos(p.ang)*p.sp*k;
+        const y = fw.y + Math.sin(p.ang)*p.sp*k + k*k*0.012;
+        if (x < 0 || x > W || y < 0 || y > H) continue;
+        px(x, y, p.sz+1, p.sz+1, blend(p.c, Math.max(0.1, 1 - k/52)));
+      }
+    }
+  }
+}
+
+function draw_trophy(ox, oy, sc){
+  const WH = "rgb(252,240,200)";
+  const bowl = [[2,14],[2,14],[2,14],[3,13],[4,12],[6,10],[7,9]];
+  for (let r=0;r<bowl.length;r++){
+    const a = bowl[r][0], b = bowl[r][1];
+    for (let x=a;x<=b;x++){
+      let col = (x >= b-1) ? ORN : GOLD;
+      if (3 <= x && x <= 4 && 1 <= r && r <= 3) col = WH;
+      px(ox+x*sc, oy+r*sc, sc, sc, col);
+    }
+  }
+  for (let r=1;r<=4;r++)
+    for (const x of [0,16]) px(ox+x*sc, oy+r*sc, sc, sc, GOLD);
+  for (let r=7;r<=9;r++)
+    for (const x of [7,8,9]) px(ox+x*sc, oy+r*sc, sc, sc, ORN);
+  for (let x=4;x<=12;x++) px(ox+x*sc, oy+10*sc, sc, sc, GOLD);
+  for (let x=3;x<=13;x++) px(ox+x*sc, oy+11*sc, sc, sc, ORN);
+}
+
+function draw_finale(){
+  const k = Math.floor(animF - finaleStart);
+  if (k > 190)                            /* confettis (comme l'animation) */
+    for (const c of CONFETTI){
+      const y = ((c.y0 + k*c.sp*1.6) % (H+10)) - 5;
+      const x = ((c.x + 12*Math.sin(k*0.05 + c.y0)) % W + W) % W;
+      px(x, y, c.sz, c.sz, blend(c.c, 0.9));
+    }
+  draw_fireworks();
+  let sc = 5;
+  if (k < 6) sc = k < 3 ? 2 : 6;
+  const bob = Math.round(6*Math.sin(animF*0.09));
+  const col = Math.floor(k/8)%2 === 0 ? PINK : WHITE;
+  draw_text((W - text_w("CHAMPION",sc))/2, 78+bob, "CHAMPION", col, sc, "rgb(60,0,90)");
+  draw_trophy(Math.round((W - 17*4)/2), 250 + (bob>>1), 4);
+  draw_text((W - text_w("TABLE DE 3 REUSSIE",1))/2, 336+Math.round(bob/3),
+            "TABLE DE 3 REUSSIE", TURQ, 1, "rgb(10,50,50)");
+  const py = PLAYER_Y - 8 - Math.round(Math.abs(10*Math.sin(animF*0.25)));
+  draw_player(135, py, false);
+  px(130, py+14, 4, 4, WHITE);
+  if (Math.floor(animF/15)%2)
+    draw_text((W - text_w("APPUIE SUR REJOUER",1))/2, 445, "APPUIE SUR REJOUER", TURQ, 1, "rgb(10,50,50)");
+}
+
+function draw_gameover(){
+  draw_text((W - text_w("GAME OVER",4))/2, 150, "GAME OVER",
+            Math.floor(animF/8)%2 ? PINK : "rgb(120,0,60)", 4, "rgb(60,0,30)");
+  const s = "SCORE "+String(score).padStart(5,"0");
+  draw_text((W - text_w(s,2))/2, 230, s, WHITE, 2, "rgb(30,30,70)");
+  draw_text((W - text_w("TABLE DE 3",2))/2, 270, "TABLE DE 3", TURQ, 2, "rgb(10,60,60)");
+  if (Math.floor(animF/15)%2)
+    draw_text((W - text_w("APPUIE SUR REJOUER",1))/2, 330, "APPUIE SUR REJOUER", TURQ, 1, "rgb(10,60,60)");
+}
+
+function draw(){
+  ctx.setTransform(2,0,0,2,0,0);
+  draw_pitch();
+  draw_goal();
+  if (state === "intro"){
+    const f = stateT*30;
+    if (f > 6){
+      const col = f < 14 ? [PINK,TURQ,LBLUE][Math.floor(f)%3] : TURQ;
+      px((W-168)/2, 190, 168, 104, DARKBOX);
+      ctx.strokeStyle = PURPLE; ctx.lineWidth = 1;
+      ctx.strokeRect((W-168)/2+0.5, 190.5, 168, 104);
+      draw_text((W - text_w("TABLE",3))/2, 202, "TABLE", col, 3, "rgb(114,9,183)");
+      draw_text((W - text_w("DE 3",3))/2, 242, "DE 3", col, 3, "rgb(114,9,183)");
+    }
+    if (f > 30 && Math.floor(f/10)%2 === 0)
+      draw_text((W - text_w("PRET ?",2))/2, 320, "PRET ?", PINK, 2, "rgb(80,0,40)");
+    let py = 500;
+    if (f >= 12){
+      let p = Math.min(1, (f-12)/16);
+      p = p*p*(3-2*p);
+      py = Math.round(500 - (500-PLAYER_Y)*p);
+    }
+    draw_player(135, py, f > 12);
+    draw_ball(135, py + 16*P_SC - 8);
+    draw_keeper();
+  }
+  else if (state === "finale") draw_finale();
+  else if (state === "gameover") draw_gameover();
+  else {
+    if (op) draw_op();
+    if (showResult) draw_result(showResult, Math.floor(resT*30));
+    for (const B of balls) draw_ball(B.x, B.y);
+    draw_explosion();
+    if (nonT > 0 && Math.floor(animF/4)%2 === 0)
+      draw_text((W - text_w("NON !",2))/2, 240, "NON !", PINK, 2, "rgb(60,0,30)");
+    if (state !== "playerhit"){
+      draw_player(playerX, PLAYER_Y, kickT < 0.25);
+    }
+    draw_keeper();
+  }
+  if (flashT > 0) px(0, 0, W, H, "rgb(255,255,255)");
+  draw_hud();
+}
+
+/* ------------------------- boucle ------------------------- */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt){
+  animF += dt*30;
+  stateT += dt;
+  if (flashT > 0) flashT -= dt;
+  if (nonT > 0) nonT -= dt;
+  kickT += dt;
+  for (const p of parts) p.k += dt*30;
+  parts = parts.filter(p => p.k < 24);
+
+  if (state === "finale")
+    for (let idx=0; idx<FIREWORKS.length; idx++){
+      const f = animF - fwStart(idx);
+      if (f >= 0 && f < dt*30 + 0.001 && !fwPopped[idx]){ fwPopped[idx] = true; playPop(idx); }
+    }
+
+  if (state === "intro"){
+    if (stateT > 105/30 - 6/30 && !introWhistled){ introWhistled = true; playWhistle(); }
+    if (stateT > 105/30){ spawnOp(); state = "play"; stateT = 0; }
+  }
+  else if (state === "play"){
+    /* joueur */
+    const target = (held.R?1:0) - (held.L?1:0);
+    playerV += (target*130 - playerV) * Math.min(1, dt*12);
+    playerX = Math.max(30, Math.min(240, playerX + playerV*dt));
+    /* operation qui descend (rapide) */
+    if (op){
+      op.y += op.vy*dt;
+      /* collision avec le joueur -> explosion + perte d'une vie */
+      if (op.y + op.bh/2 >= PLAYER_Y-16 && op.y - op.bh/2 <= PLAYER_Y+4 &&
+          Math.abs(opX() - playerX) < op.bw/2 + P_W/2 - 10){
+        playerHit();
+      }
+      /* passee a cote : elle recommence en haut */
+      else if (op.y - op.bh/2 > H){
+        spawnOp();
+      }
+    }
+    /* ballons */
+    for (const B of balls){
+      const dx = (op ? opX() : B.tx) - B.x;
+      const dy = (op ? op.y : -30) - B.y;
+      const dl = Math.max(1, Math.hypot(dx, dy));
+      B.x += (dx/dl)*520*dt; B.y += (dy/dl)*520*dt;
+    }
+    balls = balls.filter(B => B.y > 20 && B.y < H+20);
+    /* collision ballon / operation */
+    if (op) for (const B of balls){
+      if (Math.abs(B.x - opX()) < op.bw/2 + 3 && Math.abs(B.y - op.y) < op.bh/2 + 3){
+        balls = balls.filter(b => b !== B);
+        goalScored(opIdx, opX(), op.y);
+        op = null;
+        state = "result"; stateT = 0;
+        break;
+      }
+    }
+  }
+  else if (state === "result"){
+    resT += dt;
+    if (stateT > 1.6){
+      showResult = null;
+      opIdx++;
+      if (opIdx >= OPS.length) finishGame();
+      else { spawnOp(); state = "play"; stateT = 0; }
+    }
+  }
+  else if (state === "playerhit"){
+    if (stateT > 1.5){
+      if (lives <= 0){
+        state = "gameover"; stateT = 0;
+        playGameOverSfx();
+      } else {
+        spawnOp();               /* on reessaie la meme multiplication */
+        state = "play"; stateT = 0;
+      }
+    }
+  }
+}
+let introWhistled = false;
+
+spawnOp();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

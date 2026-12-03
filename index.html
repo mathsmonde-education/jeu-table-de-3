@@ -305,8 +305,8 @@ function schedule(){
       /* basse : croches, octave au-dessus les croches impaires */
       const k8 = s16/2;
       tone(abs, E8*0.48, k8 % 2 === 0 ? root : root*2, 0.115, 0.25, musicGain, false);
-      /* zouk : grosse caisse sur TOUS les demi-temps */
-      kickDrum(abs, k8 % 2 === 0 ? 0.62 : 0.36);
+      /* zouk : grosse caisse une fois sur deux (sur les temps) */
+      if (k8 % 2 === 0) kickDrum(abs, 0.62);
       /* charley leger sur les contretemps */
       if (k8 % 2 === 1) noiseMus(abs, 0.03, 0.085, 0.018, 6000);
     }
@@ -499,7 +499,7 @@ function spawnOp(){
   const s = `3*${o.b}`;               /* pas de "= ?", meme taille de typo */
   const tw = text_w(s, 2);
   const x = 60 + Math.floor(Math.random()*(W-120));  /* position aleatoire */
-  op = {b:o.b, r:o.r, x, y:20, vy:68 + opIdx*6,    /* descente rapide */
+  op = {b:o.b, r:o.r, x, y:95,        /* fixe dans le but, pas de descente */
         bw:tw+12, bh:22};
 }
 function opX(){ return op.x + 6*Math.sin(animF*0.35 + opIdx*2); }
@@ -507,7 +507,7 @@ function opX(){ return op.x + 6*Math.sin(animF*0.35 + opIdx*2); }
 function shoot(){
   if (state !== "play") return;
   if (balls.length < 3){
-    balls.push({x:playerX, y:PLAYER_Y-12, tx:opX()});
+    balls.push({x:playerX, y:PLAYER_Y-12});
     kickT = 0;
     /* plongeon decoratif du gardien cote du tir */
     dive = {amp: (opX() >= keeperBase() ? -54 : 54), t0: animF};
@@ -889,27 +889,10 @@ function update(dt){
     const target = (held.R?1:0) - (held.L?1:0);
     playerV += (target*130 - playerV) * Math.min(1, dt*12);
     playerX = Math.max(30, Math.min(240, playerX + playerV*dt));
-    /* operation qui descend (rapide) */
-    if (op){
-      op.y += op.vy*dt;
-      /* collision avec le joueur -> explosion + perte d'une vie */
-      if (op.y + op.bh/2 >= PLAYER_Y-16 && op.y - op.bh/2 <= PLAYER_Y+4 &&
-          Math.abs(opX() - playerX) < op.bw/2 + P_W/2 - 10){
-        playerHit();
-      }
-      /* passee a cote : elle recommence en haut */
-      else if (op.y - op.bh/2 > H){
-        spawnOp();
-      }
-    }
-    /* ballons */
-    for (const B of balls){
-      const dx = (op ? opX() : B.tx) - B.x;
-      const dy = (op ? op.y : -30) - B.y;
-      const dl = Math.max(1, Math.hypot(dx, dy));
-      B.x += (dx/dl)*520*dt; B.y += (dy/dl)*520*dt;
-    }
-    balls = balls.filter(B => B.y > 20 && B.y < H+20);
+    /* le calcul reste fixe dans le but */
+    /* ballons : trajectoire verticale en ligne droite */
+    for (const B of balls){ B.y -= 520*dt; }
+    balls = balls.filter(B => B.y > -20);
     /* collision ballon / operation */
     if (op) for (const B of balls){
       if (Math.abs(B.x - opX()) < op.bw/2 + 3 && Math.abs(B.y - op.y) < op.bh/2 + 3){
